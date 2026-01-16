@@ -1,70 +1,55 @@
-import { Injectable, ConflictException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import * as bcrypt from 'bcrypt';
-
-import { UsersService } from '../user/user.service';
+import { UsersService } from '../users/users.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
-import { User } from '../user/entities/user.entity';
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class AuthService {
   constructor(
-    private readonly usersService: UsersService,
-    private readonly jwtService: JwtService,
+    private usersService: UsersService,
+    private jwtService: JwtService,
   ) { }
 
   async register(registerDto: RegisterDto) {
-    const { nombre, email, password } = registerDto;
-
-    const existingUser = this.usersService.findByEmail(email);
-    if (existingUser) {
+    const existing = this.usersService.findByEmail(registerDto.email);
+    if (existing) {
       throw new ConflictException('El email ya está registrado');
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
-
+    const hashedPassword = await bcrypt.hash(registerDto.password, 10);
     const user = this.usersService.create({
-      nombre,
-      email,
+      ...registerDto,
       password: hashedPassword,
     });
 
+    const { password, ...result } = user;
     return {
       message: 'Usuario registrado exitosamente',
-      user: user,
+      user: result,
     };
   }
 
   async login(loginDto: LoginDto) {
-    const { email, password } = loginDto;
-
-    const user = this.usersService.findByEmail(email);
-    if (!user) {
+    const user = this.usersService.findByEmail(loginDto.email);
+    if (!user || !user.password || !(await bcrypt.compare(loginDto.password, user.password))) {
       throw new UnauthorizedException('Credenciales inválidas');
     }
 
-    const passwordValid = await bcrypt.compare(password, user.password);
-    if (!passwordValid) {
-      throw new UnauthorizedException('Credenciales inválidas');
-    }
-
-    const payload = {
-      sub: user.id,
-      email: user.email,
-      nombre: user.nombre,
-    };
-
-    const access_token = this.jwtService.sign(payload);
-
+    const payload = { sub: user.id, email: user.email, nombre: user.nombre };
     return {
       message: 'Login exitoso',
-      access_token,
+      access_token: this.jwtService.sign(payload),
       user: {
         id: user.id,
         nombre: user.nombre,
         email: user.email,
       },
     };
+  }
+
+  getProfile(userId: number) {
+    return this.usersService.findById(userId);
   }
 }

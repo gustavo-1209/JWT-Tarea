@@ -4,12 +4,14 @@ import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  app.setGlobalPrefix('api/v1'); // Opcional: prefijo api/v1
+
+  // Habilitar validación automática de DTOs
   app.useGlobalPipes(new ValidationPipe({
-    whitelist: true,
-    forbidNonWhitelisted: true,
-    transform: true,
+    whitelist: true,  // Elimina propiedades no definidas en el DTO
+    transform: true,  // Transforma tipos automáticamente
   }));
-  await app.listen(process.env.PORT ?? 3000);
+
+  await app.listen(3000);
+  console.log('🚀 Servidor corriendo en http://localhost:3000');
 }
 bootstrap();
